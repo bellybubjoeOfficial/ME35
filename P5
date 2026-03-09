@@ -1,0 +1,56 @@
+import sys
+import rclpy
+from rclpy.node import Node
+import random
+from rclpy.action import ActionClient
+import requests # you may need to run 'pip install requests' to install this library
+import json 
+from geometry_msgs.msg import Twist
+
+#from irobot_create_msgs.action import Vector3
+
+URL = 'https://api.airtable.com/v0/appg5SccNFqVobwBp/Table%201'
+
+
+''' Format: {'Authorization':'Bearer Access_Token'}
+Note that you need to leave "Bearer" before the access token '''
+Headers = {'Authorization':'Bearer patzdBcIOvGrH8EQP.50fd8929d11b0b09f91831346abed587e9b1d6956c98fb94e6a97040a75978a1'}
+
+r = requests.get(url = URL, headers = Headers, params = {})
+
+
+class Move(Node):
+    def __init__(self):
+        super().__init__('stretch_base_move')
+        self.publisher_ = self.create_publisher(Twist, '/cmd_vel', 10)
+
+        self.get_logger().info("Starting to move in circle...")
+        timer_period = .1 # seconds
+        self.timer = self.create_timer(timer_period, self.move_around)
+    def move_around(self):
+        r = requests.get(url = URL, headers = Headers, params = {})
+        data = r.json()
+        command = Twist()
+        for record in data['records']:
+            print(record) # Debug.
+            if record and record['fields']:
+                command.linear.x = 1.0*float(record['fields']['Forward'])
+
+                command.angular.z = 0.7*float(record['fields']['Rotate'])
+                
+        
+        print("hello")
+        command.linear.z = 0.0
+        command.angular.x = 0.0
+        command.angular.y = 0.0
+        
+        self.publisher_.publish(command)
+
+def main(args=None):
+    rclpy.init(args=args)
+    base_motion = Move()
+    rclpy.spin(base_motion)
+    base_motion.destroy_node()  
+    rclpy.shutdown()
+if __name__ == '__main__':
+    main()
